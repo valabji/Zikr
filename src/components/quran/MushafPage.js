@@ -4,7 +4,6 @@ import { isRTL, toArabicDigits } from '@/locales/i18n';
 import { textStyles } from '@/constants/Fonts';
 import { useIsBrightTheme } from '@/constants/Colors';
 import { QURAN_CONSTANTS, getMushafEdition } from '@/constants/QuranConstants';
-import * as Font from 'expo-font';
 import {
   SCREEN_WIDTH, mushafFontSizeForWidth, mushafLineHeightFor,
   getLayout, getPageProbeLen,
@@ -32,7 +31,7 @@ function PageContent({ page, colors, settings, qcfVersion, playingAyahKey, playi
   // never render or measure the codes with a system-fallback font.
   const darkQcf = !useIsBrightTheme();
   const qcfFamily = qcfVersion ? qcfFontFamilyForPage(qcfVersion, page.page, darkQcf) : null;
-  const qcfActive = !!qcfFamily && Font.isLoaded(qcfFamily);
+  const qcfActive = !!qcfFamily && QcfDownloader.isFontLoaded(qcfFamily);
   const [, bumpFontTick] = React.useReducer((x) => x + 1, 0);
   React.useEffect(() => {
     if (!qcfFamily || qcfActive) return;
@@ -385,6 +384,7 @@ export function PageViewContinuous(props) {
   return (
     <View style={{
       width: windowWidth,
+      direction: 'rtl',
       paddingTop: 12,
       borderTopWidth: 1,
       borderTopColor: props.colors.accent + '22',

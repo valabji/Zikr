@@ -138,3 +138,39 @@ describe('QCF font downloads', () => {
     expect(downloader.isInstalled('v2')).toBe(true);
   });
 });
+
+it('downloads a web pack, loads a cached page offline, and removes the pack', async () => {
+  const original = { fetch: global.fetch, caches: global.caches, document: global.document, FontFace: global.FontFace };
+  const os = global.Platform.OS;
+  const pages = new Map();
+  const { bytes } = mockFontFiles();
+  try {
+    global.Platform.OS = 'web';
+    global.fetch = jest.fn(async () => new Response(bytes));
+    global.caches = {
+      open: async () => ({ match: url => pages.get(url)?.clone(), put: (url, response) => pages.set(url, response) }),
+      delete: jest.fn(async () => pages.clear()),
+    };
+    global.document = { fonts: new Set() };
+    global.FontFace = class {
+      constructor(family, data) { this.family = family; this.data = data; }
+      async load() { this.status = 'loaded'; return this; }
+    };
+    const downloader = loadDownloader();
+    await downloader.start('v2');
+    expect(downloader.isInstalled('v2')).toBe(true);
+    expect(pages.size).toBe(604);
+    global.fetch.mockRejectedValue(new Error('offline'));
+    expect(downloader.isFontLoaded('QCFv2_P001')).toBe(false);
+    await downloader.loadPageFont('v2', 1, false);
+    expect(downloader.isFontLoaded('QCFv2_P001')).toBe(true);
+    expect(downloader.isFontLoaded('QCFv2_P002')).toBe(false);
+    expect([...document.fonts][0].data).toEqual(new Uint8Array(bytes));
+    await downloader.uninstall('v2');
+    expect(pages.size).toBe(0);
+    expect(downloader.isInstalled('v2')).toBe(false);
+  } finally {
+    global.Platform.OS = os;
+    Object.assign(global, original);
+  }
+});

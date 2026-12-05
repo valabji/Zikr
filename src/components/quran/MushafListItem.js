@@ -1,6 +1,5 @@
 import * as React from 'react';
 import { View } from 'react-native';
-import { isRTL } from '@/locales/i18n';
 import { PageView, PageViewContinuous } from '@/components/quran/MushafPage';
 
 export default function MushafListItem({ item, isPaired, isContinuous, fitEnabled, windowWidth, maxWidthForFit, sharedProps }) {
@@ -12,19 +11,17 @@ export default function MushafListItem({ item, isPaired, isContinuous, fitEnable
         {pageData && <PageView page={pageData} pageWidth={effectivePageWidth} {...sharedProps} />}
       </View>
     );
-    const leftSlot = makeSlot(item.leftPage);
-    const rightSlot = makeSlot(item.rightPage);
     return (
-      <View style={{ width: windowWidth, flex: 1, flexDirection: 'row' }}>
-        {isRTL() ? rightSlot : leftSlot}
-        {isRTL() ? leftSlot : rightSlot}
+      <View style={{ width: windowWidth, flex: 1, direction: 'rtl', flexDirection: 'row' }}>
+        {makeSlot(item.rightPage)}
+        {makeSlot(item.leftPage)}
       </View>
     );
   }
   if (!isContinuous) {
     const effectivePageWidth = fitEnabled ? Math.min(windowWidth, maxWidthForFit) : windowWidth;
     return (
-      <View style={{ width: windowWidth, flex: 1, alignItems: 'center' }}>
+      <View style={{ width: windowWidth, flex: 1, direction: 'rtl', alignItems: 'center' }}>
         <PageView page={item} pageWidth={effectivePageWidth} {...sharedProps} />
       </View>
     );

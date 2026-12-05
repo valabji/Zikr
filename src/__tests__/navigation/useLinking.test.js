@@ -1,24 +1,34 @@
-jest.mock('expo-linking', () => ({
-  createURL: jest.fn((path) => `myapp://${path}`),
-}));
+jest.mock('expo-linking', () => ({ createURL: path => 'myapp://' + path }));
 
-import * as Linking from 'expo-linking';
-import linkingOptions from '@/navigation/useLinking';
+let getPathFromState;
+let linkingOptions;
+beforeAll(async () => {
+  const core = await import('@react-navigation/core');
+  getPathFromState = core.getPathFromState;
+  jest.doMock('@react-navigation/native', () => core);
+  linkingOptions = require('@/navigation/useLinking').default;
+});
 
-describe('navigation/useLinking', () => {
-  it('uses Linking.createURL("/") for the deep-link prefix', () => {
-    expect(Linking.createURL).toHaveBeenCalledWith('/');
-    expect(linkingOptions.prefixes).toEqual(['myapp:///']);
-  });
+describe.each(['drawer', 'cards'])('%s navigation links', mode => {
 
-  it('declares routes for Home / Links / Settings under "root"', () => {
-    expect(linkingOptions.config).toEqual({
-      path: 'root',
-      screens: {
-        Home: 'home',
-        Links: 'links',
-        Settings: 'settings',
-      },
-    });
+
+  it.each([
+    ['/books/nawawi40/read?entry=3', ['Home', 'Books'], '/books/nawawi40/read?entry=3'],
+    ['/quran/2?verse=2%3A1', ['Home', 'Quran'], '/quran/2?verse=2%3A1'],
+    ['/quran', ['Home', 'Quran'], '/quran'],
+    ['/root/home/Quran', ['Home', 'Quran'], '/quran'],
+    ['/root/home/HomeGrid', mode === 'cards' ? ['Home', 'HomeGrid'] : ['Home'], '/'],
+    ['/settings/prayer', ['UnifiedPrayerSettings'], '/settings/prayer'],
+    ['/root/AzkarDetail?name=test', ['AzkarDetail'], '/azkar/category/test'],
+    ['/azkar?showFavorites=false', ['Home', 'Home'], '/azkar?showFavorites=false'],
+  ])('resolves %s and generates its canonical URL', (path, names, canonical) => {
+    const links = linkingOptions(mode);
+    const state = links.getStateFromPath(path, links.config);
+    const actual = [];
+    for (let current = state; current; current = current.routes[0].state) {
+      actual.push(current.routes[0].name);
+    }
+    expect(actual).toEqual(names);
+    expect(getPathFromState(state, links.config)).toBe(canonical);
   });
 });

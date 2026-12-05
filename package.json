@@ -12,7 +12,7 @@
     "lint:android": "expo prebuild --clean --platform android && cd android && ./gradlew lintVitalRelease",
     "build:ios": "yarn eas build --profile production --platform ios",
     "build:ios:local": "yarn eas build --profile production --platform ios --local",
-    "predeploy": "npx expo export -p web --output-dir dist",
+    "predeploy": "npx expo export -p web --output-dir dist && cp dist/index.html dist/404.html",
     "prebuild": "expo prebuild --clean",
     "deploy": "gh-pages -d dist --cname zikr.valabji.com",
     "ios": "expo run:ios",

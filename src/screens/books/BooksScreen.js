@@ -12,15 +12,17 @@ import BooksLibrary from '@/components/books/BooksLibrary';
 import BookReader from '@/components/books/BookReader';
 import BookInfoScreen from '@/screens/books/BookInfoScreen';
 
-export default function BooksScreen({ navigation }) {
+export default function BooksScreen({ navigation, route }) {
   const lang = isRTL() ? 'ar' : 'en';
   const catalog = React.useMemo(() => getBooksCatalog(), []);
-  const [mode, setMode] = React.useState('library');
+  const { bookId, view, entry } = route?.params || {};
+  const infoBook = catalog.find(item => item.id === bookId);
+  const requestedIndex = Number(entry) - 1;
   const [book, setBook] = React.useState(null);
   const [bookmarks, setLocalBookmarks] = React.useState([]);
   const [settings, setSettings] = React.useState(null);
   const [initialIndex, setInitialIndex] = React.useState(0);
-  const [infoBook, setInfoBook] = React.useState(null);
+
   const { dlState, isReady } = useBookDownloads(catalog);
 
   React.useEffect(() => {
@@ -28,36 +30,38 @@ export default function BooksScreen({ navigation }) {
     return subscribeBooksSettings(setSettings);
   }, []);
 
-  const openBook = React.useCallback(async (id) => {
-    const loaded = await loadBookAsync(id);
-    if (!loaded) return;
-    const [last, bm] = await Promise.all([getLastRead(id), getBookmarks(id)]);
-    const safeIndex = Math.max(0, Math.min((loaded.entries.length || 1) - 1, last));
-    setBook(loaded);
-    setLocalBookmarks(bm);
-    setInitialIndex(safeIndex);
-    setBooksSettings({ lastBookId: id });
-    setMode('reader');
-  }, []);
+  const openBook = id => navigation.setParams({ bookId: id, view: 'read', entry: undefined });
+  const openInfo = item => navigation.setParams({ bookId: item.id, view: undefined, entry: undefined });
+  const closeBook = () => navigation.setParams({ bookId: undefined, view: undefined, entry: undefined });
 
-  const closeBook = React.useCallback(() => {
-    setMode('library');
+  React.useEffect(() => {
+    let active = true;
     setBook(null);
-  }, []);
+    if (infoBook && view === 'read') {
+      (async () => {
+        const loaded = await loadBookAsync(infoBook.id);
+        if (!active) return;
+        if (!loaded) {
+          openInfo(infoBook);
+          return;
+        }
+        const [last, bm] = await Promise.all([getLastRead(infoBook.id), getBookmarks(infoBook.id)]);
+        if (!active) return;
+        setInitialIndex(Math.max(0, Math.min(loaded.entries.length - 1, last)));
+        setLocalBookmarks(bm);
+        setBooksSettings({ lastBookId: infoBook.id });
+        setBook(loaded);
+      })();
+    }
+    return () => { active = false; };
+  }, [infoBook, view]);
 
-  const openInfo = React.useCallback((item) => {
-    setInfoBook(item);
-    setMode('info');
-  }, []);
-
-  const closeInfo = React.useCallback(() => {
-    setMode('library');
-    setInfoBook(null);
-  }, []);
-
-  const onInfoRead = React.useCallback(() => {
-    if (infoBook) openBook(infoBook.id);
-  }, [infoBook, openBook]);
+  const hasLinkedEntry = Number.isInteger(requestedIndex) && requestedIndex >= 0 && requestedIndex < (book?.entries.length || 0);
+  React.useEffect(() => {
+    if (view === 'read' && book && book.id === bookId && !hasLinkedEntry && book.entries.length) {
+      navigation.setParams({ entry: initialIndex + 1 });
+    }
+  }, [book, bookId, view, initialIndex, hasLinkedEntry, navigation]);
 
   const onInfoDownload = React.useCallback(() => {
     if (infoBook) BooksDownloader.start(infoBook);
@@ -92,7 +96,7 @@ export default function BooksScreen({ navigation }) {
     setBookmarks(book.id, next);
   }, [book, bookmarks]);
 
-  if (mode === 'library') {
+  if (!infoBook) {
     return (
       <BooksLibrary
         navigation={navigation}
@@ -106,14 +110,14 @@ export default function BooksScreen({ navigation }) {
     );
   }
 
-  if (mode === 'info') {
+  if (view !== 'read' || book?.id !== bookId) {
     return (
       <BookInfoScreen
         book={infoBook}
         dlState={infoBook ? dlState[infoBook.id] : null}
         navigation={navigation}
-        onBack={closeInfo}
-        onRead={onInfoRead}
+        onBack={closeBook}
+        onRead={() => openBook(infoBook.id)}
         onDownload={onInfoDownload}
         onCancel={onInfoCancel}
         onRemove={onInfoRemove}
@@ -128,7 +132,8 @@ export default function BooksScreen({ navigation }) {
       bookmarks={bookmarks}
       onToggleBookmark={toggleBookmark}
       settings={settings}
-      initialIndex={initialIndex}
+      initialIndex={hasLinkedEntry ? requestedIndex : initialIndex}
+      onPositionChange={index => navigation.setParams({ entry: index + 1 })}
       onClose={closeBook}
     />
   );

@@ -73,7 +73,7 @@ function HdRow({ version, sizeLabel, labelKey, status, colors }) {
       ) : (
         <SettingsButton
           variant="primary"
-          label={t('quran.download')}
+          label={t(status?.error ? 'books.downloadRetry' : 'quran.download')}
           onPress={() => QcfDownloader.start(version).catch(() => {})}
         />
       )}

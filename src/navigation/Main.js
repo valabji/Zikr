@@ -19,16 +19,19 @@ import SettingsScreen from '@/screens/SettingsScreen';
 import RadioMiniPlayer from '@/components/RadioMiniPlayer';
 import LogEvent from '@/utils/firebase/events';
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { NavModeContext } from '@/utils/NavMode';
 import { APP_KEYS } from '@/constants/StorageKeys';
 
 
+const Stack = createStackNavigator();
+
 export const AppContainer = () => {
     const colors = useColors();
     const isBrightTheme = useIsBrightTheme();
-    const Stack = createStackNavigator();
     const [navMode, setNavMode] = useState(null);
+
+    const linking = useMemo(() => linkingOptions(navMode), [navMode]);
 
     useEffect(() => {
         AsyncStorage.getItem(APP_KEYS.NAV_MODE).then(m => setNavMode(m === 'cards' ? 'cards' : 'drawer'));
@@ -50,15 +53,16 @@ export const AppContainer = () => {
         <StatusBar barStyle={isBrightTheme ? "dark-content" : "light-content"} backgroundColor={colors.DGreen} />
         <NavModeContext.Provider value={{ navMode, setNavMode }}>
         <NavigationContainer
-            linking={linkingOptions}>
+            linking={linking}>
             <Stack.Navigator
                 screenListeners={{
                     state: (e) => {
                         const currentState = e.data.state;
-                        let actualRoute = currentState.routes[currentState.index];
-                        while (actualRoute.state) {
-                            actualRoute = actualRoute.state.routes[actualRoute.state.index];
+                        let actualRoute = currentState?.routes[currentState.index ?? 0];
+                        while (actualRoute?.state) {
+                            actualRoute = actualRoute.state.routes[actualRoute.state.index ?? 0];
                         }
+                        if (!actualRoute) return;
                         LogEvent("screen_view", {
                             screen_name: actualRoute.name,
                             screen_class: actualRoute.name,

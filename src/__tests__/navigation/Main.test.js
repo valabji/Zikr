@@ -10,7 +10,7 @@ jest.mock('@react-navigation/stack', () => {
   const React = require('react');
   return {
     createStackNavigator: () => ({
-      Navigator: ({ children }) => React.createElement('Navigator', null, children),
+      Navigator: ({ children, screenListeners }) => React.createElement('Navigator', { screenListeners, testID: 'stack' }, children),
       Screen: (props) => React.createElement('Screen', props),
     }),
   };
@@ -36,6 +36,7 @@ jest.mock('@/utils/firebase/events', () => ({ __esModule: true, default: jest.fn
 
 import React from 'react';
 import { render, waitFor } from '@testing-library/react-native';
+import LogEvent from '@/utils/firebase/events';
 import { AppContainer } from '@/navigation/Main';
 
 describe('navigation/Main', () => {
@@ -43,4 +44,13 @@ describe('navigation/Main', () => {
     const tree = render(<AppContainer />);
     await waitFor(() => expect(tree.toJSON()).toBeTruthy());
   });
+});
+
+it('tracks direct links while the nested navigator is initializing', async () => {
+  const { findByTestId } = render(<AppContainer />);
+  const listener = (await findByTestId('stack')).props.screenListeners.state;
+  listener({ data: { state: { routes: [{ name: 'Home', state: { routes: [] } }] } } });
+  expect(LogEvent).not.toHaveBeenCalled();
+  listener({ data: { state: { routes: [{ name: 'Home', state: { routes: [{ name: 'Books' }] } }] } } });
+  expect(LogEvent).toHaveBeenCalledWith('screen_view', { screen_name: 'Books', screen_class: 'Books' });
 });

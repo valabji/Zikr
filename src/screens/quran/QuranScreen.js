@@ -1,7 +1,7 @@
 import * as React from 'react';
 import {
   View, Text, FlatList, TouchableOpacity,
-  ActivityIndicator, useWindowDimensions,
+  ActivityIndicator, I18nManager, Platform, useWindowDimensions,
 } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { Feather } from '@expo/vector-icons';
@@ -12,7 +12,7 @@ import { textStyles } from '@/constants/Fonts';
 import { t, isRTL } from '@/locales/i18n';
 import { QURAN_CONSTANTS, getMushafEdition } from '@/constants/QuranConstants';
 import { fitWidthForHeight } from '@/utils/quran/mushafLayout';
-import { ayahPageForLayout, pageAyahsForLayout } from '@/utils/quran/mushafIndex';
+import { ayahPageForLayout, pageAyahsForLayout, verseIndex, flatVerses } from '@/utils/quran/mushafIndex';
 import pagesData from '@assets/quran/data/pages.json';
 import surahsData from '@assets/quran/data/surahs.json';
 import ShareCardModal from '@/components/share/ShareCardModal';
@@ -43,14 +43,18 @@ import TajweedLegend from '@/components/quran/TajweedLegend';
 const { TOTAL_PAGES, STORAGE_KEYS, DEFAULT_SETTINGS } = QURAN_CONSTANTS;
 const ayahKey = (s, a) => `${s}:${a}`;
 
-export default function QuranScreen({ navigation }) {
+export default function QuranScreen({ navigation, route }) {
   const colors = useColors();
   const darkQcf = !useIsBrightTheme();
   const insets = useSafeAreaInsets();
   const [ready, setReady] = React.useState(false);
   const [indexOpen, setIndexOpen] = React.useState(false);
   const [searchOpen, setSearchOpen] = React.useState(false);
-  const [detailAyah, setDetailAyah] = React.useState(null);
+  const verse = route?.params?.verse;
+  const detailAyah = Object.hasOwn(verseIndex, verse) ? flatVerses[verseIndex[verse]] : null;
+  const setDetailAyah = React.useCallback(ayah => {
+    navigation.setParams({ verse: ayah ? ayahKey(ayah.surah, ayah.ayah) : undefined });
+  }, [navigation]);
   const [actionAyah, setActionAyah] = React.useState(null);
   const [wordTooltip, setWordTooltip] = React.useState(null);
   const [shareAyah, setShareAyah] = React.useState(null);
@@ -69,6 +73,8 @@ export default function QuranScreen({ navigation }) {
 
   const { width: windowWidth, height: windowHeight } = useWindowDimensions();
   const isContinuous = settings.viewMode === 'continuous';
+  // Web FlatList calculates its render window from positive horizontal scroll offsets.
+  const webPaged = Platform.OS === 'web' && !isContinuous;
   const isLandscape = windowWidth > windowHeight;
   const isPaired = !isContinuous && isLandscape && settings.landscapeTwoPage !== false;
   const fontScale = settings.customLineSize ? (settings.fontScale || 1) : 1;
@@ -86,15 +92,26 @@ export default function QuranScreen({ navigation }) {
   const effectiveWordMistake = voiceState.active && voiceState.mistake;
 
   const {
-    listRef, currentPage, restoring, setInitialPage, jumpToPage,
+    listRef, currentPage, currentPageRef, restoring, setInitialPage, jumpToPage,
     viewabilityConfigCallbackPairs, getItemLayout, offsetForIndex, handleListLayout,
   } = useQuranPaging({
     ready, isPaired, isContinuous, activeLayoutFile, fontScale, windowWidth,
+    onPageChange: page => navigation.setParams({ page }),
     followAyahKey: effectiveAyahKey,
   });
 
   const { bookmarks, isBookmarked, toggleBookmark, removeBookmark, updateBookmarkNote } =
     useQuranBookmarks(currentPage, activeLayoutFile);
+
+  const pageParam = Number(route?.params?.page);
+  const linkedPage = Number.isInteger(pageParam) && pageParam >= 1 && pageParam <= TOTAL_PAGES ? pageParam : null;
+  const initialLink = React.useRef({ linkedPage, verse });
+  React.useEffect(() => {
+    if (!ready) return;
+    const target = (detailAyah && ayahPageForLayout(activeLayoutFile, verse)) || linkedPage;
+    if (target && target !== currentPageRef.current) jumpToPage(target);
+    else if (!linkedPage) navigation.setParams({ page: currentPageRef.current });
+  }, [ready, linkedPage, verse, activeLayoutFile, detailAyah, currentPageRef, jumpToPage, navigation]);
 
   React.useEffect(() => {
     let cancelled = false;
@@ -106,7 +123,9 @@ export default function QuranScreen({ navigation }) {
         ]);
         if (cancelled) return;
         setSettings(s);
-        setInitialPage(lastRaw ? Math.max(1, Math.min(TOTAL_PAGES, parseInt(lastRaw, 10))) : 1);
+        const link = initialLink.current;
+        const versePage = Object.hasOwn(verseIndex, link.verse) && ayahPageForLayout(getMushafEdition(s.mushafEdition).layoutFile, link.verse);
+        setInitialPage(versePage || link.linkedPage || Math.max(1, Math.min(TOTAL_PAGES, Number(lastRaw) || 1)));
         setReady(true);
       } catch {
         setReady(true);
@@ -142,7 +161,7 @@ export default function QuranScreen({ navigation }) {
 
   const handleAyahLongPress = React.useCallback((ayah) => {
     setDetailAyah({ surah: ayah.surah, ayah: ayah.ayah });
-  }, []);
+  }, [setDetailAyah]);
 
   const handleWordPress = React.useCallback((word, x, y) => {
     setWordTooltip({ ar: word.ar, en: word.en, x, y });
@@ -217,7 +236,8 @@ export default function QuranScreen({ navigation }) {
       {ready ? (
         <View style={{ flex: 1, paddingBottom: insets.bottom, backgroundColor: readerBg }}>
         <FlatList
-          style={{ flex: 1 }}
+          style={{ flex: 1, direction: webPaged ? 'ltr' : undefined }}
+          inverted={!isContinuous && (webPaged || !I18nManager.isRTL)}
           ref={listRef}
           key={isContinuous ? 'cont' : (isPaired ? 'paired' : 'paged')}
           testID="quran-pager"

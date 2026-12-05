@@ -16,7 +16,7 @@ import BookEntry from '@/components/books/BookEntry';
 import EntryFlashCard from '@/components/books/EntryFlashCard';
 import { paginateBook, estimateEntryHeight } from '@/utils/books/booksPaginate';
 
-export default function BookReader({ navigation, book, bookmarks, onToggleBookmark, settings, initialIndex, onClose }) {
+export default function BookReader({ navigation, book, bookmarks, onToggleBookmark, settings, initialIndex, onPositionChange, onClose }) {
   const colors = useColors();
   const insets = useSafeAreaInsets();
   const { width: winW } = useWindowDimensions();
@@ -25,6 +25,8 @@ export default function BookReader({ navigation, book, bookmarks, onToggleBookma
   const paginationRef = React.useRef(null);
   const pageRestoredRef = React.useRef(false);
   const currentIndexRef = React.useRef(initialIndex);
+  const positionCallback = React.useRef(onPositionChange);
+  positionCallback.current = onPositionChange;
   const restoredRef = React.useRef(false);
   const lang = isRTL() ? 'ar' : 'en';
   const fmtNum = (n) => (lang === 'ar' ? toArabicDigits(n) : n);
@@ -43,6 +45,7 @@ export default function BookReader({ navigation, book, bookmarks, onToggleBookma
     setIndexOpen(false);
     setSearchOpen(false);
     currentIndexRef.current = index;
+    positionCallback.current?.(index);
     const pag = paginationRef.current;
     requestAnimationFrame(() => {
       try {
@@ -59,6 +62,10 @@ export default function BookReader({ navigation, book, bookmarks, onToggleBookma
       highlightTimeoutRef.current = setTimeout(() => setHighlightIndex(null), 1500);
     }
   }, []);
+
+  React.useEffect(() => {
+    if (currentIndexRef.current !== initialIndex) jumpToIndex(initialIndex);
+  }, [initialIndex, jumpToIndex]);
 
   const jumpToChapter = React.useCallback((chapterId) => {
     setIndexOpen(false);
@@ -89,6 +96,7 @@ export default function BookReader({ navigation, book, bookmarks, onToggleBookma
       const index = viewableItems[0].index;
       if (index == null || index === currentIndexRef.current) return;
       currentIndexRef.current = index;
+      positionCallback.current?.(index);
       const id = bookRef.current?.id;
       if (id) setLastRead(id, index);
     },
@@ -104,6 +112,7 @@ export default function BookReader({ navigation, book, bookmarks, onToggleBookma
       const id = bookRef.current?.id;
       if (!pag || !id) return;
       const entryIndex = pag.pageFirstEntry[pageIndex] ?? 0;
+      if (currentIndexRef.current !== entryIndex) positionCallback.current?.(entryIndex);
       currentIndexRef.current = entryIndex;
       setLastRead(id, entryIndex);
     },

@@ -7,7 +7,7 @@ import { trackPage } from '@/utils/quran/ReadingProgress';
 
 const { TOTAL_PAGES, STORAGE_KEYS } = QURAN_CONSTANTS;
 
-export function useQuranPaging({ ready, isPaired, isContinuous, activeLayoutFile, fontScale, windowWidth, followAyahKey }) {
+export function useQuranPaging({ ready, isPaired, isContinuous, activeLayoutFile, fontScale, windowWidth, followAyahKey, onPageChange }) {
   const listRef = React.useRef(null);
   const [currentPage, setCurrentPage] = React.useState(1);
   const [restoring, setRestoring] = React.useState(false);
@@ -25,7 +25,10 @@ export function useQuranPaging({ ready, isPaired, isContinuous, activeLayoutFile
     setRestoring(pending);
   }, []);
 
+  const pageCallback = React.useRef(onPageChange);
+  pageCallback.current = onPageChange;
   const persistLastPage = React.useCallback((page) => {
+    pageCallback.current?.(page);
     AsyncStorage.setItem(STORAGE_KEYS.LAST_PAGE, String(page)).catch(() => {});
   }, []);
 
@@ -144,6 +147,7 @@ export function useQuranPaging({ ready, isPaired, isContinuous, activeLayoutFile
   return {
     listRef,
     currentPage,
+    currentPageRef,
     restoring,
     setInitialPage,
     jumpToPage,

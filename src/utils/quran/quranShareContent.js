@@ -1,6 +1,5 @@
-import * as Font from 'expo-font';
 import { getMushafEdition } from '@/constants/QuranConstants';
-import { qcfFontFamilyForPage } from '@/utils/quran/QcfDownloader';
+import QcfDownloader, { qcfFontFamilyForPage } from '@/utils/quran/QcfDownloader';
 import { ayahLayoutWords } from '@/utils/quran/mushafIndex';
 import { arForHafs } from '@/utils/quran/mushafText';
 import { toArabicDigits } from '@/locales/i18n';
@@ -23,7 +22,7 @@ function ayahQcfSegments(surah, ayah, settings, qcfState, dark) {
   const words = ayahLayoutWords(edition.layoutFile, `${surah}:${ayah}`).filter((w) => w.code);
   if (!words.length) return null;
   const pages = [...new Set(words.map((w) => w.page))];
-  if (!pages.every((p) => Font.isLoaded(qcfFontFamilyForPage(version, p, dark)))) return null;
+  if (!pages.every((p) => QcfDownloader.isFontLoaded(qcfFontFamilyForPage(version, p, dark)))) return null;
   const segments = [];
   words.forEach((w, i) => {
     const fontFamily = qcfFontFamilyForPage(version, w.page, dark);

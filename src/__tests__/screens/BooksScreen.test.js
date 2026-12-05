@@ -45,6 +45,11 @@ jest.mock('@/constants/Colors', () => ({
   getItemColors: () => null,
 }));
 
+function RoutedBooks({ initialParams = {} }) {
+  const [params, setParams] = React.useState(initialParams);
+  return <BooksScreen navigation={{ ...mockNavigation, setParams: patch => setParams(old => ({ ...old, ...patch })) }} route={{ params }} />;
+}
+
 describe('BooksScreen', () => {
   beforeEach(() => {
     jest.clearAllMocks();
@@ -54,15 +59,20 @@ describe('BooksScreen', () => {
   });
 
   it('renders the library list of books', async () => {
-    const { getByTestId } = render(<BooksScreen navigation={mockNavigation} />);
+    const { getByTestId } = render(<RoutedBooks />);
     expect(getByTestId('books-screen')).toBeTruthy();
     await waitFor(() => {
       expect(getByTestId('book-nawawi40')).toBeTruthy();
     });
   });
 
+  it('opens a shared reader entry directly', async () => {
+    const { findByTestId } = render(<RoutedBooks initialParams={{ bookId: 'nawawi40', view: 'read', entry: '3' }} />);
+    expect(await findByTestId('books-reader')).toBeTruthy();
+  });
+
   it('opens a book info page when its card is tapped', async () => {
-    const { getByTestId, findByTestId } = render(<BooksScreen navigation={mockNavigation} />);
+    const { getByTestId, findByTestId } = render(<RoutedBooks />);
     await waitFor(() => expect(getByTestId('book-nawawi40')).toBeTruthy());
     fireEvent.press(getByTestId('book-nawawi40'));
     expect(await findByTestId('book-info')).toBeTruthy();
@@ -70,7 +80,7 @@ describe('BooksScreen', () => {
   });
 
   it('opens the reader from the info page primary button', async () => {
-    const { getByTestId, findByTestId } = render(<BooksScreen navigation={mockNavigation} />);
+    const { getByTestId, findByTestId } = render(<RoutedBooks />);
     await waitFor(() => expect(getByTestId('book-nawawi40')).toBeTruthy());
     fireEvent.press(getByTestId('book-nawawi40'));
     fireEvent.press(await findByTestId('book-info-primary'));
@@ -82,7 +92,7 @@ describe('BooksScreen', () => {
     AsyncStorage.getItem.mockImplementation((k) =>
       Promise.resolve(k === '@books_settings' ? JSON.stringify({ viewMode: 'pages' }) : undefined)
     );
-    const { getByTestId, findByTestId } = render(<BooksScreen navigation={mockNavigation} />);
+    const { getByTestId, findByTestId } = render(<RoutedBooks />);
     await waitFor(() => expect(getByTestId('book-nawawi40')).toBeTruthy());
     fireEvent.press(getByTestId('book-nawawi40'));
     fireEvent.press(await findByTestId('book-info-primary'));
